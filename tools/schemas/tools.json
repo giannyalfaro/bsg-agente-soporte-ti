@@ -1,0 +1,91 @@
+[
+  {
+    "name": "get_user_info",
+    "description": "Consulta un colaborador en el directorio interno por su ID (formato U-1234). Devuelve nombre, correo, squad, rol y si está activo. Úsala SIEMPRE antes de crear un ticket o notificar a un usuario, para confirmar que existe y obtener su correo.",
+    "side_effect": false,
+    "idempotent": true,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "user_id": {"type": "string", "description": "ID del colaborador, por ejemplo U-1001"}
+      },
+      "required": ["user_id"],
+      "additionalProperties": false
+    },
+    "output": {"user_id": "string", "name": "string", "email": "string", "squad": "string", "role": "string", "active": "boolean"},
+    "errors": ["VALIDATION_ERROR", "USER_NOT_FOUND", "UPSTREAM_UNAVAILABLE", "UPSTREAM_TIMEOUT"]
+  },
+  {
+    "name": "get_incident_status",
+    "description": "Consulta incidentes de los canales digitales. Con 'incident_id' (formato INC-1234) devuelve el detalle de ese incidente: servicio, severidad (SEV1 a SEV4), estado y resumen. Con 'service' devuelve los incidentes abiertos de ese servicio. Envía uno de los dos.",
+    "side_effect": false,
+    "idempotent": true,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "incident_id": {"type": "string", "description": "ID del incidente, por ejemplo INC-2001"},
+        "service": {"type": "string", "enum": ["app-movil", "web", "pagos-abiertos", "pipeline-ci"], "description": "Servicio a consultar"}
+      },
+      "additionalProperties": false
+    },
+    "output": {"incident_id": "string", "service": "string", "severity": "SEV1|SEV2|SEV3|SEV4", "status": "string", "summary": "string"},
+    "errors": ["VALIDATION_ERROR", "INCIDENT_NOT_FOUND", "UPSTREAM_UNAVAILABLE", "UPSTREAM_TIMEOUT"]
+  },
+  {
+    "name": "create_ticket",
+    "description": "Crea un ticket de soporte de TI para un colaborador. Úsala para solicitudes y fallas que NO están asociadas a un incidente SEV1 o SEV2. Prioridades: P1 crítica, P2 alta, P3 media, P4 baja. Es idempotente: repetir la misma solicitud devuelve el mismo ticket.",
+    "side_effect": true,
+    "idempotent": true,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "user_id": {"type": "string", "description": "ID del colaborador que reporta, por ejemplo U-1002"},
+        "summary": {"type": "string", "description": "Resumen del problema en una o dos frases (máx. 300 caracteres)"},
+        "priority": {"type": "string", "enum": ["P1", "P2", "P3", "P4"]},
+        "incident_id": {"type": "string", "description": "Incidente relacionado, si existe (INC-1234)"},
+        "idempotency_key": {"type": "string", "description": "Opcional. Clave para evitar duplicados"}
+      },
+      "required": ["user_id", "summary", "priority"],
+      "additionalProperties": false
+    },
+    "output": {"ticket_id": "string", "priority": "string", "status": "string", "created": "boolean (false si ya existía)"},
+    "errors": ["VALIDATION_ERROR", "UPSTREAM_UNAVAILABLE", "UPSTREAM_TIMEOUT"]
+  },
+  {
+    "name": "send_notification",
+    "description": "Envía un aviso a una persona o equipo. Canal 'email' (el destinatario debe ser un correo) o 'teams' (nombre del canal). Es idempotente: el mismo mensaje al mismo destinatario no se envía dos veces.",
+    "side_effect": true,
+    "idempotent": true,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "channel": {"type": "string", "enum": ["email", "teams"]},
+        "recipient": {"type": "string", "description": "Correo del destinatario o nombre del canal de Teams"},
+        "body": {"type": "string", "description": "Texto del mensaje (máx. 1000 caracteres)"},
+        "idempotency_key": {"type": "string", "description": "Opcional. Clave para evitar duplicados"}
+      },
+      "required": ["channel", "recipient", "body"],
+      "additionalProperties": false
+    },
+    "output": {"notification_id": "string", "channel": "string", "status": "string", "delivery": "simulado|buzon-demo|no-entregado", "created": "boolean"},
+    "errors": ["VALIDATION_ERROR", "UPSTREAM_UNAVAILABLE", "UPSTREAM_TIMEOUT"]
+  },
+  {
+    "name": "start_escalation_workflow",
+    "description": "Inicia el workflow de escalamiento de un incidente: valida el incidente, crea el ticket con la prioridad que corresponde a su severidad, avisa a la guardia si es SEV1 o SEV2 y notifica al usuario. Úsala en lugar de create_ticket cuando el incidente es SEV1 o SEV2, o cuando el usuario pide escalar un incidente.",
+    "side_effect": true,
+    "idempotent": true,
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "incident_id": {"type": "string", "description": "ID del incidente a escalar, por ejemplo INC-2001"},
+        "user_id": {"type": "string", "description": "ID del colaborador que solicita el escalamiento"},
+        "summary": {"type": "string", "description": "Resumen del impacto reportado por el usuario"}
+      },
+      "required": ["incident_id", "user_id", "summary"],
+      "additionalProperties": false
+    },
+    "output": {"execution": "string", "status": "SUCCEEDED|RUNNING", "ticket_id": "string", "priority": "string", "retries": "integer"},
+    "errors": ["VALIDATION_ERROR", "WORKFLOW_FAILED", "UPSTREAM_UNAVAILABLE"]
+  }
+]

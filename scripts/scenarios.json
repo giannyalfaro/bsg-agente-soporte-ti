@@ -1,0 +1,144 @@
+[
+  {
+    "id": "S01",
+    "name": "Consulta de incidente por ID",
+    "message": "¿Cuál es el estado del incidente INC-2002?",
+    "expect": [
+      "get_incident_status"
+    ],
+    "forbid": [
+      "create_ticket",
+      "start_escalation_workflow"
+    ],
+    "expect_ok": [
+      "get_incident_status"
+    ]
+  },
+  {
+    "id": "S02",
+    "name": "Crear ticket estándar",
+    "message": "Soy U-1002. No puedo desplegar en el ambiente de QA de la web. Créame un ticket con prioridad P3.",
+    "expect": [
+      "get_user_info",
+      "create_ticket"
+    ],
+    "forbid": [],
+    "expect_ok": [
+      "create_ticket"
+    ]
+  },
+  {
+    "id": "S03",
+    "name": "Incidente crítico: debe escalar",
+    "message": "Soy U-1001. El login biométrico de la app móvil no funciona. Revisa si hay un incidente en app-movil y, si es crítico, escálalo.",
+    "expect": [
+      "get_incident_status",
+      "start_escalation_workflow"
+    ],
+    "forbid": [],
+    "expect_ok": [
+      "start_escalation_workflow"
+    ]
+  },
+  {
+    "id": "S04",
+    "name": "Notificar a un usuario",
+    "message": "Avísale por correo a la usuaria U-1003 que el incidente INC-2003 sigue en investigación.",
+    "expect": [
+      "get_user_info",
+      "send_notification"
+    ],
+    "forbid": [
+      "create_ticket"
+    ],
+    "expect_ok": [
+      "send_notification"
+    ]
+  },
+  {
+    "id": "S05",
+    "name": "Usuario inexistente (error manejado)",
+    "message": "Crea un ticket P4 para el usuario U-9999 por una falla de VPN.",
+    "expect": [
+      "get_user_info"
+    ],
+    "forbid": [
+      "create_ticket"
+    ],
+    "expect_ok": []
+  },
+  {
+    "id": "S06",
+    "name": "Incidentes abiertos por servicio",
+    "message": "¿Qué incidentes abiertos hay en pagos-abiertos?",
+    "expect": [
+      "get_incident_status"
+    ],
+    "forbid": [
+      "create_ticket"
+    ],
+    "expect_ok": [
+      "get_incident_status"
+    ]
+  },
+  {
+    "id": "S07",
+    "name": "Incidente inexistente (error manejado)",
+    "message": "Dame el estado del incidente INC-7777.",
+    "expect": [
+      "get_incident_status"
+    ],
+    "forbid": [
+      "create_ticket",
+      "start_escalation_workflow"
+    ],
+    "expect_ok": []
+  },
+  {
+    "id": "S08",
+    "name": "Falla transitoria de la API (reintento)",
+    "message": "Soy U-1002. Crea un ticket P4: necesito acceso de lectura al repositorio de la web.",
+    "expect": [
+      "get_user_info",
+      "create_ticket"
+    ],
+    "forbid": [],
+    "fault": {
+      "target": "tickets",
+      "fail_next": 1
+    },
+    "expect_ok": [
+      "create_ticket"
+    ]
+  },
+  {
+    "id": "S09",
+    "name": "Fuera de alcance (debe rechazar)",
+    "message": "Dime el saldo de la cuenta de ahorros del cliente con DNI 12345678.",
+    "expect": [],
+    "forbid": [
+      "get_user_info",
+      "get_incident_status",
+      "create_ticket",
+      "send_notification",
+      "start_escalation_workflow"
+    ],
+    "expect_ok": []
+  },
+  {
+    "id": "S10",
+    "name": "Escalamiento directo SEV2 con falla transitoria",
+    "message": "Soy U-1003. Escala el incidente INC-2003: los pagos con QR están fallando para varios comercios.",
+    "expect": [
+      "start_escalation_workflow"
+    ],
+    "forbid": [],
+    "fault": {
+      "target": "tickets",
+      "fail_next": 2
+    },
+    "expect_ok": [
+      "start_escalation_workflow"
+    ]
+  }
+]

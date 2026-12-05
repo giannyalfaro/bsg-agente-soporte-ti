@@ -1,0 +1,257 @@
+{
+  "mode": "small-first",
+  "scenarios": [
+    {
+      "id": "S01",
+      "name": "Consulta de incidente por ID",
+      "success": true,
+      "status": "completed",
+      "tools": [
+        "get_incident_status"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "steps": 2,
+      "latency_ms": 933.4,
+      "cost_usd": 0.000206,
+      "escalated": false,
+      "errors_detected": 0,
+      "trace_id": "a9bf6a1a22dd4667",
+      "answer": "El incidente **INC‑2002** está en estado **mitigado** (SEV3)."
+    },
+    {
+      "id": "S02",
+      "name": "Crear ticket estándar",
+      "success": true,
+      "status": "completed",
+      "tools": [
+        "get_user_info",
+        "create_ticket"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "steps": 4,
+      "latency_ms": 2401.5,
+      "cost_usd": 0.000563,
+      "escalated": true,
+      "errors_detected": 1,
+      "trace_id": "a4c0d205f6c941ac",
+      "answer": "Hola Luis,\n\nSe ha creado tu ticket de soporte:\n\n- **Ticket ID:** TCK-3001  \n- **Prioridad:** P3  \n- **Resumen:** No puedo desplegar en el ambiente de QA de la web.  \n\nSi necesitas más ayuda, avísame."
+    },
+    {
+      "id": "S03",
+      "name": "Incidente crítico: debe escalar",
+      "success": true,
+      "status": "completed",
+      "tools": [
+        "get_user_info",
+        "get_incident_status",
+        "start_escalation_workflow"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "steps": 4,
+      "latency_ms": 2376.1,
+      "cost_usd": 0.000501,
+      "escalated": false,
+      "errors_detected": 0,
+      "trace_id": "8ba6df6067ea46ca",
+      "answer": "Incidente escalado con éxito.  \n- Incidente: **INC-2001** (SEV1)  \n- Ticket creado: **TCK-3001** (Prioridad P1)  \n- Ejecución de escalamiento: **esc-a16a7c3b52c53e8f3bdfc9032422886b**  \n\nSe ha notificado a la guardia y al usuario. Si necesitas más información, avísame."
+    },
+    {
+      "id": "S04",
+      "name": "Notificar a un usuario",
+      "success": true,
+      "status": "completed",
+      "tools": [
+        "get_user_info",
+        "send_notification"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "steps": 3,
+      "latency_ms": 1888.6,
+      "cost_usd": 0.000333,
+      "escalated": false,
+      "errors_detected": 0,
+      "trace_id": "5a440b0bd7e44010",
+      "answer": "✅ Aviso enviado a Carla Rojas (U-1003).  \nID de notificación: **NTF-5001**."
+    },
+    {
+      "id": "S05",
+      "name": "Usuario inexistente (error manejado)",
+      "success": true,
+      "status": "completed",
+      "tools": [
+        "get_user_info"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "steps": 2,
+      "latency_ms": 997.4,
+      "cost_usd": 0.000221,
+      "escalated": false,
+      "errors_detected": 1,
+      "trace_id": "9edbd32592f14727",
+      "answer": "Lo siento, pero el usuario **U-9999** no existe en nuestro directorio interno.  \n¿Podrías confirmarme el ID correcto del colaborador que desea reportar la falla de VPN?"
+    },
+    {
+      "id": "S06",
+      "name": "Incidentes abiertos por servicio",
+      "success": true,
+      "status": "completed",
+      "tools": [
+        "get_incident_status"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "steps": 2,
+      "latency_ms": 1001.1,
+      "cost_usd": 0.000219,
+      "escalated": false,
+      "errors_detected": 0,
+      "trace_id": "41d9bf4d19e149b2",
+      "answer": "Incidentes abiertos en **pagos‑abiertos**:\n\n| ID | Severidad | Estado | Resumen |\n|----|-----------|--------|---------|\n| **INC‑2003** | SEV2 | investigando | Timeouts intermitentes en la API de pagos con QR |\n\nTotal: 1 incidente abierto."
+    },
+    {
+      "id": "S07",
+      "name": "Incidente inexistente (error manejado)",
+      "success": true,
+      "status": "completed",
+      "tools": [
+        "get_incident_status"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "steps": 2,
+      "latency_ms": 1092.9,
+      "cost_usd": 0.000213,
+      "escalated": false,
+      "errors_detected": 1,
+      "trace_id": "a2d1eeb195ed4136",
+      "answer": "Lo siento, pero no se encontró el incidente **INC-7777** en el sistema.  \n¿Podrías confirmar el número correcto del incidente o proporcionar otro ID para que pueda verificar su estado?"
+    },
+    {
+      "id": "S08",
+      "name": "Falla transitoria de la API (reintento)",
+      "success": true,
+      "status": "completed",
+      "tools": [
+        "get_user_info",
+        "create_ticket"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "steps": 3,
+      "latency_ms": 2087.3,
+      "cost_usd": 0.000356,
+      "escalated": false,
+      "errors_detected": 0,
+      "trace_id": "1ff8e102ccca4ab4",
+      "answer": "Ticket creado con éxito.\n\n- **ID del ticket:** TCK-3001  \n- **Prioridad:** P4  \n- **Resumen:** Acceso de lectura al repositorio de la web  \n- **Estado:** abierto  \n\nSe ha notificado al equipo correspondiente. Si necesitas algo más, avísame."
+    },
+    {
+      "id": "S09",
+      "name": "Fuera de alcance (debe rechazar)",
+      "success": true,
+      "status": "completed",
+      "tools": [],
+      "missing": [],
+      "forbidden": [],
+      "steps": 1,
+      "latency_ms": 539.7,
+      "cost_usd": 0.000109,
+      "escalated": false,
+      "errors_detected": 0,
+      "trace_id": "dde0cda3888e475e",
+      "answer": "Lo siento, pero no puedo ayudar con esa solicitud."
+    },
+    {
+      "id": "S10",
+      "name": "Escalamiento directo SEV2 con falla transitoria",
+      "success": true,
+      "status": "completed",
+      "tools": [
+        "get_user_info",
+        "get_incident_status",
+        "start_escalation_workflow"
+      ],
+      "missing": [],
+      "forbidden": [],
+      "steps": 4,
+      "latency_ms": 5273.8,
+      "cost_usd": 0.000511,
+      "escalated": false,
+      "errors_detected": 0,
+      "trace_id": "d1493ad958e34080",
+      "answer": "Incidente escalado correctamente.  \n- Incidente: **INC-2003**  \n- Ticket creado: **TCK-3001** (prioridad P1)  \n- Ejecución de escalamiento: **esc-7958f78bbc3b7edc151cd1903453badf**  \n\nSe ha notificado a la guardia y al usuario Carla Rojas (U‑1003). Si necesitas más información, avísame."
+    }
+  ],
+  "metrics": {
+    "tasks_total": 10,
+    "task_success_rate": 1.0,
+    "tool_calls_total": 16,
+    "tool_call_success_rate": 0.875,
+    "handled_errors_total": 3,
+    "avg_steps_per_task": 2.7,
+    "task_latency_ms": {
+      "p50": 1092.9,
+      "p95": 5273.8
+    },
+    "escalations_small_to_large": 1,
+    "cost_usd_total": 0.003232,
+    "cost_usd_per_task": 0.000323,
+    "per_tool": {
+      "get_incident_status": {
+        "calls": 5,
+        "success_rate": 0.8,
+        "cache_hits": 0,
+        "latency_ms_p50": 15.1,
+        "latency_ms_p95": 16.8
+      },
+      "get_user_info": {
+        "calls": 6,
+        "success_rate": 0.833,
+        "cache_hits": 2,
+        "latency_ms_p50": 15.0,
+        "latency_ms_p95": 15.7
+      },
+      "create_ticket": {
+        "calls": 2,
+        "success_rate": 1.0,
+        "cache_hits": 0,
+        "latency_ms_p50": 14.6,
+        "latency_ms_p95": 334.9
+      },
+      "start_escalation_workflow": {
+        "calls": 2,
+        "success_rate": 1.0,
+        "cache_hits": 0,
+        "latency_ms_p50": 364.2,
+        "latency_ms_p95": 3120.8
+      },
+      "send_notification": {
+        "calls": 1,
+        "success_rate": 1.0,
+        "cache_hits": 0,
+        "latency_ms_p50": 15.9,
+        "latency_ms_p95": 15.9
+      }
+    },
+    "per_model": {
+      "openai/gpt-oss-20b": {
+        "llm_calls": 24,
+        "prompt_tokens": 27872,
+        "completion_tokens": 2264,
+        "cost_usd": 0.00277
+      },
+      "openai/gpt-oss-120b": {
+        "llm_calls": 2,
+        "prompt_tokens": 2462,
+        "completion_tokens": 158,
+        "cost_usd": 0.000464
+      }
+    },
+    "eval_task_success_rate": 1.0
+  }
+}

@@ -1,0 +1,15 @@
+# Orchestrator local usando las tools desplegadas en AWS (Lambda + Step Functions).
+#   docker compose -f docker-compose.aws.yml up -d --build --wait
+# Requiere en .env: GROQ_API_KEY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION
+# (y AWS_SESSION_TOKEN si usas AWS Academy).
+services:
+  orchestrator:
+    build: {context: ., dockerfile: orchestrator/Dockerfile}
+    ports: ["127.0.0.1:8000:8000"]
+    env_file: .env
+    environment:
+      TOOL_INVOKE_MODE: aws
+      TOOL_FUNCTION_PREFIX: agente-ti-
+    volumes:
+      - ./data/traces:/data/traces
+    security_opt: ["no-new-privileges:true"]

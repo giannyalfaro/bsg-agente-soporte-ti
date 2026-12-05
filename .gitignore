@@ -1,0 +1,10 @@
+# Secretos: nunca se suben
+.env
+*.pem
+# Evidencias locales
+data/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.aws-sam/
+.venv/

@@ -1,0 +1,71 @@
+# Demo local completa: 9 contenedores.
+#   orchestrator (8000)  ->  5 tools Lambda  ->  mock-apis (8001)
+#                        ->  workflow-runner (8002, emula Step Functions)
+x-tool: &tool
+  build: ./tools
+  environment:
+    MOCK_API_URL: http://mock-apis:8000
+    WORKFLOW_URL: http://workflow-runner:8000
+    WORKFLOW_MODE: local
+  depends_on:
+    mock-apis:
+      condition: service_healthy
+
+services:
+  # Buzón de demostración: captura los correos del agente y los muestra en http://127.0.0.1:8025
+  # No envía nada a internet.
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]
+    security_opt: ["no-new-privileges:true"]
+
+  mock-apis:
+    build: {context: ., dockerfile: mock_apis/Dockerfile}
+    ports: ["127.0.0.1:8001:8000"]
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      - mailpit
+
+  tool-get-user-info:
+    <<: *tool
+    command: ["handlers.get_user_info.handler"]
+  tool-get-incident-status:
+    <<: *tool
+    command: ["handlers.get_incident_status.handler"]
+  tool-create-ticket:
+    <<: *tool
+    command: ["handlers.create_ticket.handler"]
+  tool-send-notification:
+    <<: *tool
+    command: ["handlers.send_notification.handler"]
+  tool-start-escalation-workflow:
+    <<: *tool
+    command: ["handlers.start_escalation_workflow.handler"]
+
+  workflow-runner:
+    build: {context: ., dockerfile: workflows/runner/Dockerfile}
+    ports: ["127.0.0.1:8002:8000"]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      mock-apis:
+        condition: service_healthy
+
+  orchestrator:
+    build: {context: ., dockerfile: orchestrator/Dockerfile}
+    ports: ["127.0.0.1:8000:8000"]
+    env_file: .env          # secretos fuera de la imagen
+    environment:
+      TOOL_INVOKE_MODE: local
+    volumes:
+      - ./data/traces:/data/traces
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      mock-apis:
+        condition: service_healthy
+      workflow-runner:
+        condition: service_healthy

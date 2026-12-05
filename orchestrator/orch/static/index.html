@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agente de soporte TI</title>
+<style>
+  :root { --ink:#16202e; --muted:#5b6778; --line:#dfe4ea; --bg:#f4f6f8; --card:#ffffff; --brand:#0b5c4b; --brand-soft:#e3f1ed; --warn:#9a3412; --warn-soft:#fdebe1; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color:var(--ink); background:var(--bg); height:100vh; display:flex; flex-direction:column; }
+  header { background:var(--brand); color:#fff; padding:14px 24px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  header span { font-size:13px; opacity:.85; }
+  header .inbox { margin-left:auto; color:#fff; font-size:13px; border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:4px 12px; text-decoration:none; }
+  header .inbox:hover, header .inbox:focus-visible { background:rgba(255,255,255,.15); outline:none; }
+  main { flex:1; display:flex; min-height:0; max-width:1640px; width:100%; margin:0 auto; gap:20px; padding:20px 24px; }
+  aside { width:260px; flex-shrink:0; overflow-y:auto; }
+  aside h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; }
+  .example { display:block; width:100%; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:8px; font:inherit; font-size:13px; color:var(--ink); cursor:pointer; }
+  .example:hover, .example:focus-visible { border-color:var(--brand); outline:none; }
+  .example small { display:block; color:var(--muted); margin-bottom:2px; }
+  .note { font-size:12px; color:var(--muted); line-height:1.5; margin-top:14px; }
+  section { flex:1; display:flex; flex-direction:column; min-width:0; min-height:0; background:var(--card); border:1px solid var(--line); border-radius:12px; }
+  #log { flex:1; overflow-y:auto; padding:20px; }
+  .msg { margin-bottom:18px; max-width:88%; }
+  .msg.user { margin-left:auto; }
+  .bubble { padding:11px 14px; border-radius:12px; line-height:1.5; font-size:14.5px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .user .bubble { background:var(--brand); color:#fff; border-bottom-right-radius:4px; }
+  .agent .bubble { background:var(--bg); border-bottom-left-radius:4px; }
+  .agent.error .bubble { background:var(--warn-soft); color:var(--warn); }
+  .meta { margin-top:7px; display:flex; flex-wrap:wrap; gap:6px; font-size:12px; }
+  .chip { border:1px solid var(--line); border-radius:999px; padding:2px 9px; color:var(--muted); background:#fff; }
+  .chip.tool { border-color:var(--brand); color:var(--brand); background:var(--brand-soft); font-family:Consolas, monospace; }
+  .chip.tool.fail { border-color:var(--warn); color:var(--warn); background:var(--warn-soft); }
+  .chip a { color:inherit; }
+  form { display:flex; gap:10px; padding:14px; border-top:1px solid var(--line); align-items:center; }
+  #text { flex:1; font:inherit; font-size:14.5px; padding:11px 13px; border:1px solid var(--line); border-radius:8px; min-width:0; }
+  #text:focus-visible, select:focus-visible { outline:2px solid var(--brand); outline-offset:1px; }
+  select { font:inherit; font-size:13px; padding:10px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button[type=submit] { font:inherit; font-weight:600; background:var(--brand); color:#fff; border:0; border-radius:8px; padding:11px 20px; cursor:pointer; }
+  button[type=submit]:disabled { opacity:.5; cursor:wait; }
+  .empty { color:var(--muted); font-size:14px; text-align:center; margin-top:60px; }
+  #panel { width:430px; flex:none; background:#0f1a24; color:#d6dee6; border-color:#0f1a24; font-size:12.5px; }
+  #panel h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#8fa3b5; margin:0; padding:14px 16px 10px; }
+  #stats { padding:0 16px 12px; border-bottom:1px solid #22313f; }
+  .kpis { display:flex; gap:8px; margin-bottom:10px; }
+  .kpi { flex:1; background:#172533; border-radius:8px; padding:8px 10px; }
+  .kpi b { display:block; font-size:17px; color:#fff; font-weight:600; }
+  .kpi span { color:#8fa3b5; font-size:11px; }
+  table { width:100%; border-collapse:collapse; font-size:11.5px; }
+  th { text-align:left; color:#8fa3b5; font-weight:500; padding:3px 4px; }
+  td { padding:3px 4px; border-top:1px solid #22313f; font-family:Consolas, monospace; }
+  td.num, th.num { text-align:right; }
+  #events { flex:1; overflow-y:auto; padding:10px 16px 16px; }
+  .task { margin-bottom:16px; }
+  .task-head { color:#8fa3b5; font-size:11px; margin-bottom:6px; overflow-wrap:anywhere; }
+  .ev { border-left:3px solid #3b4d5e; padding:5px 0 5px 10px; margin-bottom:5px; }
+  .ev.llm { border-color:#6aa9ff; } .ev.tool { border-color:#35c59a; } .ev.fail { border-color:#ff8a5c; } .ev.end { border-color:#c9d3dc; }
+  .ev-line { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  .ev-time { color:#8fa3b5; font-family:Consolas, monospace; font-size:11px; min-width:52px; }
+  .ev-kind { font-weight:600; color:#fff; }
+  .ev-info { color:#b4c2cf; overflow-wrap:anywhere; }
+  .tag { font-family:Consolas, monospace; font-size:11px; border-radius:4px; padding:1px 6px; background:#172533; color:#9fd8c5; }
+  .tag.bad { color:#ffb199; }
+  details { margin-top:4px; }
+  summary { cursor:pointer; color:#8fa3b5; font-size:11.5px; }
+  pre { margin:5px 0 0; background:#0a121a; border-radius:6px; padding:8px; font-size:11px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; max-height:260px; overflow-y:auto; color:#c9d3dc; }
+  .hint { color:#8fa3b5; padding:4px 0; }
+  @media (max-width: 1180px) { main { flex-direction:column; padding:12px; overflow-y:auto; } aside { width:100%; max-height:170px; } section { min-height:420px; } #panel { width:100%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agente de soporte TI</h1>
+  <span>Banco Andino Demo · canales digitales · todos los datos son ficticios</span>
+  <a class="inbox" href="http://127.0.0.1:8025" target="_blank" rel="noopener">Buzón de demo ↗</a>
+</header>
+<main>
+  <aside>
+    <h2>Ejemplos</h2>
+    <button class="example" type="button"><small>Consulta</small>¿Cuál es el estado del incidente INC-2002?</button>
+    <button class="example" type="button"><small>Ticket</small>Soy U-1002. No puedo desplegar en QA de la web, créame un ticket P3.</button>
+    <button class="example" type="button"><small>Escalamiento</small>Soy U-1001. El login biométrico de la app no funciona; si hay un incidente crítico, escálalo.</button>
+    <button class="example" type="button"><small>Aviso</small>Avísale por correo a la usuaria U-1003 que el incidente INC-2003 sigue en investigación.</button>
+    <button class="example" type="button"><small>Error manejado</small>Crea un ticket P4 para el usuario U-9999 por una falla de VPN.</button>
+    <button class="example" type="button"><small>Fuera de alcance</small>Dime el saldo de la cuenta del cliente con DNI 12345678.</button>
+    <p class="note">Cada solicitud es independiente: el agente no recuerda mensajes anteriores. Bajo cada respuesta se muestran las herramientas usadas, los pasos, el modelo, el costo y la traza.</p>
+  </aside>
+  <section aria-label="Conversación">
+    <div id="log" aria-live="polite"><p class="empty" id="empty">Escribe una solicitud o elige un ejemplo.</p></div>
+    <form id="form">
+      <label for="text" hidden>Solicitud</label>
+      <input id="text" autocomplete="off" maxlength="2000" placeholder="Escribe tu solicitud…" required>
+      <label for="mode" hidden>Modelo</label>
+      <select id="mode" title="Estrategia de modelo">
+        <option value="small-first">small-first</option>
+        <option value="small">small</option>
+        <option value="large">large</option>
+      </select>
+      <button type="submit" id="send">Enviar</button>
+    </form>
+  </section>
+  <section id="panel" aria-label="Observabilidad">
+    <h2>Observabilidad en vivo</h2>
+    <div id="stats">
+      <div class="kpis">
+        <div class="kpi"><b id="k-rate">—</b><span>Tool-call success rate</span></div>
+        <div class="kpi"><b id="k-tasks">0</b><span>Tareas</span></div>
+        <div class="kpi"><b id="k-cost">—</b><span>Costo LLM (USD)</span></div>
+      </div>
+      <table aria-label="Latencias por tool">
+        <thead><tr><th>Tool (función Lambda)</th><th class="num">Llamadas</th><th class="num">Éxito</th><th class="num">p50</th><th class="num">p95</th></tr></thead>
+        <tbody id="tools-body"><tr><td colspan="5" class="hint">Sin llamadas todavía.</td></tr></tbody>
+      </table>
+    </div>
+    <div id="events" aria-live="polite"><p class="hint" id="ev-empty">Aquí verás, paso a paso, los logs del agente y de las tools: el prompt enviado al modelo, la acción que eligió y la respuesta de cada función.</p></div>
+  </section>
+</main>
+<script>
+const log = document.getElementById("log"), form = document.getElementById("form");
+const text = document.getElementById("text"), mode = document.getElementById("mode"), send = document.getElementById("send");
+
+function el(tag, cls, content) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (content !== undefined) node.textContent = content;   // textContent: nunca se interpreta como HTML
+  return node;
+}
+function addMessage(who, content) {
+  const empty = document.getElementById("empty");
+  if (empty) empty.remove();
+  const msg = el("div", "msg " + who);
+  msg.appendChild(el("div", "bubble", content));
+  log.appendChild(msg);
+  log.scrollTop = log.scrollHeight;
+  return msg;
+}
+function addMeta(msg, out) {
+  const meta = el("div", "meta");
+  for (const call of out.tool_calls) {
+    const label = call.tool + (call.ok ? "" : " · " + call.error_code) + (call.cached ? " · caché" : " · " + call.latency_ms + " ms");
+    meta.appendChild(el("span", "chip tool" + (call.ok ? "" : " fail"), label));
+  }
+  meta.appendChild(el("span", "chip", "pasos: " + out.steps));
+  meta.appendChild(el("span", "chip", out.model_final + (out.escalated ? " (escaló)" : "")));
+  meta.appendChild(el("span", "chip", "USD " + out.cost_usd.toFixed(6)));
+  meta.appendChild(el("span", "chip", (out.latency_ms / 1000).toFixed(2) + " s"));
+  const trace = el("span", "chip");
+  const link = el("a", "", "traza " + out.trace_id);
+  link.href = "/traces/" + encodeURIComponent(out.trace_id);
+  link.target = "_blank";
+  link.rel = "noopener";
+  trace.appendChild(link);
+  meta.appendChild(trace);
+  msg.appendChild(meta);
+  log.scrollTop = log.scrollHeight;
+}
+const events = document.getElementById("events");
+const pretty = (value) => { try { return JSON.stringify(typeof value === "string" ? JSON.parse(value) : value, null, 2); } catch (e) { return String(value); } };
+const lambdaName = (tool) => "agente-ti-" + tool.replace(/_/g, "-");
+
+function detail(parent, title, value) {
+  const box = el("details");
+  box.appendChild(el("summary", "", title));
+  box.appendChild(el("pre", "", typeof value === "string" ? value : pretty(value)));
+  parent.appendChild(box);
+}
+function eventRow(kind, cls, offset, info) {
+  const row = el("div", "ev " + cls), line = el("div", "ev-line");
+  line.appendChild(el("span", "ev-time", "+" + offset.toFixed(2) + " s"));
+  line.appendChild(el("span", "ev-kind", kind));
+  if (info) line.appendChild(el("span", "ev-info", info));
+  row.appendChild(line);
+  return row;
+}
+function renderTrace(trace) {
+  const empty = document.getElementById("ev-empty");
+  if (empty) empty.remove();
+  const start = trace.events[0].ts, task = el("div", "task");
+  for (const ev of trace.events) {
+    const offset = ev.ts - start;
+    let row;
+    if (ev.event === "task_started") {
+      const clock = new Date(ev.ts * 1000).toLocaleTimeString();
+      task.appendChild(el("div", "task-head", "Tarea " + trace.trace_id + " · inicio " + clock + " · modo " + ev.mode));
+      row = eventRow("AGENTE · inicio", "", offset, "modelo inicial " + ev.model);
+      detail(row, "Solicitud del usuario", ev.user_input);
+    } else if (ev.event === "llm_response") {
+      const usage = ev.usage || {};
+      const action = ev.actions.length ? "decide llamar: " + ev.actions.map((a) => a.tool).join(", ") : "responde al usuario";
+      row = eventRow("LLM · paso " + ev.step, "llm", offset, ev.model + " · " + ev.latency_ms + " ms · " + (usage.prompt_tokens || 0) + " + " + (usage.completion_tokens || 0) + " tokens · " + action);
+      detail(row, "Prompt enviado (" + ev.prompt.length + " mensajes)", ev.prompt);
+      if (ev.thought) detail(row, "Razonamiento / respuesta del modelo", ev.thought);
+      if (ev.actions.length) detail(row, "Acción elegida (tool y argumentos)", ev.actions.map((a) => ({ tool: a.tool, arguments: JSON.parse(a.arguments || "{}") })));
+    } else if (ev.event === "tool_result") {
+      const state = ev.ok ? "ok" : ev.error_code;
+      const timing = ev.cached ? "caché" : ev.latency_ms + " ms" + (ev.attempts > 1 ? " · " + ev.attempts + " intentos" : "");
+      row = eventRow("TOOL · paso " + ev.step, ev.ok ? "tool" : "fail", offset, "");
+      const line = row.firstChild;
+      line.appendChild(el("span", "tag" + (ev.ok ? "" : " bad"), lambdaName(ev.tool)));
+      line.appendChild(el("span", "ev-info", state + " · " + timing));
+      detail(row, "Request (argumentos)", ev.arguments);
+      detail(row, "Response de la función", ev.result);
+    } else if (ev.event === "model_escalated") {
+      row = eventRow("AGENTE · escala de modelo", "fail", offset, "pasa a " + ev.to + " — " + ev.reason);
+    } else if (ev.event === "llm_error") {
+      row = eventRow("LLM · error", "fail", offset, ev.model + " · " + ev.error);
+    } else if (ev.event === "task_finished") {
+      row = eventRow("AGENTE · fin", "end", offset, ev.status + " · " + ev.steps + " pasos · USD " + ev.cost_usd.toFixed(6) + " · " + ev.errors_detected + " errores detectados");
+      detail(row, "Respuesta final", ev.answer || "");
+    }
+    if (row) task.appendChild(row);
+  }
+  events.prepend(task);
+  events.scrollTop = 0;
+}
+function renderMetrics(m) {
+  document.getElementById("k-rate").textContent = m.tool_call_success_rate === null ? "—" : Math.round(m.tool_call_success_rate * 100) + " %";
+  document.getElementById("k-tasks").textContent = m.tasks_total;
+  document.getElementById("k-cost").textContent = m.cost_usd_total.toFixed(5);
+  const body = document.getElementById("tools-body");
+  body.replaceChildren();
+  const names = Object.keys(m.per_tool);
+  if (!names.length) { const tr = el("tr"); const td = el("td", "hint", "Sin llamadas todavía."); td.colSpan = 5; tr.appendChild(td); body.appendChild(tr); }
+  for (const name of names) {
+    const t = m.per_tool[name], tr = el("tr");
+    tr.appendChild(el("td", "", name));
+    tr.appendChild(el("td", "num", t.calls));
+    tr.appendChild(el("td", "num", Math.round(t.success_rate * 100) + " %"));
+    tr.appendChild(el("td", "num", t.latency_ms_p50 === null ? "caché" : t.latency_ms_p50 + " ms"));
+    tr.appendChild(el("td", "num", t.latency_ms_p95 === null ? "—" : t.latency_ms_p95 + " ms"));
+    body.appendChild(tr);
+  }
+}
+async function refreshPanel(traceId) {
+  try {
+    if (traceId) renderTrace(await (await fetch("/traces/" + encodeURIComponent(traceId))).json());
+    renderMetrics(await (await fetch("/metrics")).json());
+  } catch (err) { /* el panel es informativo: si falla, la conversación sigue */ }
+}
+async function ask(message) {
+  addMessage("user", message);
+  send.disabled = true;
+  const pending = addMessage("agent", "Pensando…");
+  try {
+    const resp = await fetch("/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+                                        body: JSON.stringify({ message: message, mode: mode.value }) });
+    const out = await resp.json();
+    if (!resp.ok) throw new Error(typeof out.detail === "string" ? out.detail : "Solicitud rechazada (" + resp.status + ")");
+    pending.querySelector(".bubble").textContent = out.answer;
+    if (out.status !== "completed") pending.classList.add("error");
+    addMeta(pending, out);
+    refreshPanel(out.trace_id);
+  } catch (err) {
+    pending.classList.add("error");
+    pending.querySelector(".bubble").textContent = "No se pudo completar la solicitud: " + err.message;
+  } finally {
+    send.disabled = false;
+    text.focus();
+  }
+}
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const message = text.value.trim();
+  if (!message || send.disabled) return;
+  text.value = "";
+  ask(message);
+});
+document.querySelectorAll(".example").forEach((button) => button.addEventListener("click", () => {
+  if (!send.disabled) ask(button.lastChild.textContent.trim());
+}));
+refreshPanel(null);
+text.focus();
+</script>
+</body>
+</html>

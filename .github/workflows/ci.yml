@@ -1,0 +1,80 @@
+name: ci-cd
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Tests automaticos
+        run: pytest
+
+  images:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {name: orchestrator, context: ., file: orchestrator/Dockerfile}
+          - {name: mock-apis, context: ., file: mock_apis/Dockerfile}
+          - {name: workflow-runner, context: ., file: workflows/runner/Dockerfile}
+          - {name: tools, context: tools, file: tools/Dockerfile}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build de la imagen
+        run: docker build -t agente-ti/${{ matrix.name }}:${{ github.sha }} -f ${{ matrix.file }} ${{ matrix.context }}
+      - name: Escaneo de vulnerabilidades (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: agente-ti/${{ matrix.name }}:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+  smoke:
+    needs: images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Levantar el stack y probar tools + workflow (sin LLM)
+        run: |
+          cp .env.example .env
+          docker compose up -d --build --wait
+          python scripts/smoke.py
+      - name: Logs si falla
+        if: failure()
+        run: docker compose logs --tail=100
+
+  deploy:
+    # Se activa creando la variable de repositorio AWS_DEPLOY=true y los secrets de AWS.
+    needs: smoke
+    if: github.ref == 'refs/heads/main' && vars.AWS_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}   # solo en AWS Academy (credenciales temporales)
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/setup-sam@v2
+      # vars.SAM_TEMPLATE: infra/template.yaml (cuenta propia) o infra/template-learnerlab.yaml (AWS Academy)
+      - run: sam build --use-container -t ${{ vars.SAM_TEMPLATE || 'infra/template.yaml' }}
+      - run: >
+          sam deploy --stack-name agente-ti --resolve-s3 --capabilities CAPABILITY_IAM
+          --no-confirm-changeset --no-fail-on-empty-changeset

@@ -1,0 +1,95 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Agente de soporte TI - tools serverless (Lambda), workflow de escalamiento (Step Functions)
+  y APIs internas simuladas (Lambda + DynamoDB). Variante AWS Academy Learner Lab: usa el rol LabRole.
+
+Globals:
+  Function:
+    Runtime: python3.12
+    CodeUri: ../tools
+    Timeout: 30
+    MemorySize: 512      # más memoria = más CPU: reduce el arranque en frío de boto3
+    Environment:
+      Variables:
+        MOCK_API_FUNCTION: agente-ti-mock-apis
+
+Resources:
+  MockTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: agente-ti-mock
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - {AttributeName: pk, AttributeType: S}
+      KeySchema:
+        - {AttributeName: pk, KeyType: HASH}
+
+  MockApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: agente-ti-mock-apis
+      Handler: app.handler
+      CodeUri: ../mock_apis/lambda_mock
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref MockTable
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+
+  GetUserInfoFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: agente-ti-get-user-info
+      Handler: handlers.get_user_info.handler
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+
+  GetIncidentStatusFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: agente-ti-get-incident-status
+      Handler: handlers.get_incident_status.handler
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+
+  CreateTicketFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: agente-ti-create-ticket
+      Handler: handlers.create_ticket.handler
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+
+  SendNotificationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: agente-ti-send-notification
+      Handler: handlers.send_notification.handler
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+
+  EscalationStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Name: agente-ti-incident-escalation
+      DefinitionUri: ../workflows/incident_escalation.asl.json
+      DefinitionSubstitutions:
+        GetUserInfoFunctionArn: !GetAtt GetUserInfoFunction.Arn
+        GetIncidentStatusFunctionArn: !GetAtt GetIncidentStatusFunction.Arn
+        CreateTicketFunctionArn: !GetAtt CreateTicketFunction.Arn
+        SendNotificationFunctionArn: !GetAtt SendNotificationFunction.Arn
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+
+  StartEscalationWorkflowFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: agente-ti-start-escalation-workflow
+      Handler: handlers.start_escalation_workflow.handler
+      Timeout: 60
+      Environment:
+        Variables:
+          WORKFLOW_MODE: aws
+          STATE_MACHINE_ARN: !Ref EscalationStateMachine
+      Role: !Sub arn:aws:iam::${AWS::AccountId}:role/LabRole
+
+Outputs:
+  StateMachineArn:
+    Value: !Ref EscalationStateMachine
+  MockApiFunction:
+    Value: !Ref MockApiFunction

@@ -1,0 +1,146 @@
+{
+  "Comment": "Escalamiento de incidente: valida, crea ticket según severidad, avisa a la guardia y notifica al usuario. Con reintentos y compensación.",
+  "StartAt": "ObtenerUsuario",
+  "States": {
+    "ObtenerUsuario": {
+      "Type": "Task",
+      "Resource": "${GetUserInfoFunctionArn}",
+      "Parameters": {"user_id.$": "$.user_id", "raise_on_error": true},
+      "ResultPath": "$.user",
+      "Retry": [
+        {"ErrorEquals": ["UpstreamUnavailable", "UpstreamTimeout"], "IntervalSeconds": 1, "MaxAttempts": 3, "BackoffRate": 2.0}
+      ],
+      "Catch": [
+        {"ErrorEquals": ["NotFound", "ValidationError"], "ResultPath": "$.error", "Next": "DatosInvalidos"}
+      ],
+      "Next": "ValidarIncidente"
+    },
+    "ValidarIncidente": {
+      "Type": "Task",
+      "Resource": "${GetIncidentStatusFunctionArn}",
+      "Parameters": {"incident_id.$": "$.incident_id", "raise_on_error": true},
+      "ResultPath": "$.incident",
+      "Retry": [
+        {"ErrorEquals": ["UpstreamUnavailable", "UpstreamTimeout"], "IntervalSeconds": 1, "MaxAttempts": 3, "BackoffRate": 2.0}
+      ],
+      "Catch": [
+        {"ErrorEquals": ["NotFound", "ValidationError"], "ResultPath": "$.error", "Next": "DatosInvalidos"}
+      ],
+      "Next": "EvaluarSeveridad"
+    },
+    "EvaluarSeveridad": {
+      "Type": "Choice",
+      "Choices": [
+        {"Variable": "$.incident.data.severity", "StringEquals": "SEV1", "Next": "CrearTicketCritico"},
+        {"Variable": "$.incident.data.severity", "StringEquals": "SEV2", "Next": "CrearTicketCritico"}
+      ],
+      "Default": "CrearTicketEstandar"
+    },
+    "CrearTicketCritico": {
+      "Type": "Task",
+      "Resource": "${CreateTicketFunctionArn}",
+      "Parameters": {
+        "user_id.$": "$.user_id",
+        "incident_id.$": "$.incident_id",
+        "summary.$": "$.summary",
+        "priority": "P1",
+        "idempotency_key.$": "$$.Execution.Name",
+        "raise_on_error": true
+      },
+      "ResultPath": "$.ticket",
+      "Retry": [
+        {"ErrorEquals": ["UpstreamUnavailable", "UpstreamTimeout"], "IntervalSeconds": 1, "MaxAttempts": 3, "BackoffRate": 2.0}
+      ],
+      "Catch": [
+        {"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "NotificarFallo"}
+      ],
+      "Next": "NotificarGuardia"
+    },
+    "CrearTicketEstandar": {
+      "Type": "Task",
+      "Resource": "${CreateTicketFunctionArn}",
+      "Parameters": {
+        "user_id.$": "$.user_id",
+        "incident_id.$": "$.incident_id",
+        "summary.$": "$.summary",
+        "priority": "P3",
+        "idempotency_key.$": "$$.Execution.Name",
+        "raise_on_error": true
+      },
+      "ResultPath": "$.ticket",
+      "Retry": [
+        {"ErrorEquals": ["UpstreamUnavailable", "UpstreamTimeout"], "IntervalSeconds": 1, "MaxAttempts": 3, "BackoffRate": 2.0}
+      ],
+      "Catch": [
+        {"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "NotificarFallo"}
+      ],
+      "Next": "NotificarUsuario"
+    },
+    "NotificarGuardia": {
+      "Type": "Task",
+      "Resource": "${SendNotificationFunctionArn}",
+      "Parameters": {
+        "channel": "teams",
+        "recipient": "guardia-canales-digitales",
+        "body.$": "$.summary",
+        "idempotency_key.$": "$$.Execution.Name",
+        "raise_on_error": true
+      },
+      "ResultPath": "$.oncall_notification",
+      "Retry": [
+        {"ErrorEquals": ["UpstreamUnavailable", "UpstreamTimeout"], "IntervalSeconds": 1, "MaxAttempts": 3, "BackoffRate": 2.0}
+      ],
+      "Catch": [
+        {"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "NotificarFallo"}
+      ],
+      "Next": "NotificarUsuario"
+    },
+    "NotificarUsuario": {
+      "Type": "Task",
+      "Resource": "${SendNotificationFunctionArn}",
+      "Parameters": {
+        "channel": "email",
+        "recipient.$": "$.user.data.email",
+        "body.$": "$.summary",
+        "raise_on_error": true
+      },
+      "ResultPath": "$.user_notification",
+      "Retry": [
+        {"ErrorEquals": ["UpstreamUnavailable", "UpstreamTimeout"], "IntervalSeconds": 1, "MaxAttempts": 2, "BackoffRate": 2.0}
+      ],
+      "Catch": [
+        {"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "Completado"}
+      ],
+      "Next": "Completado"
+    },
+    "Completado": {"Type": "Succeed"},
+    "NotificarFallo": {
+      "Type": "Task",
+      "Resource": "${SendNotificationFunctionArn}",
+      "Parameters": {
+        "channel": "teams",
+        "recipient": "soporte-ti-nivel-2",
+        "body.$": "$.summary",
+        "raise_on_error": true
+      },
+      "ResultPath": "$.failure_notification",
+      "Retry": [
+        {"ErrorEquals": ["UpstreamUnavailable", "UpstreamTimeout"], "IntervalSeconds": 1, "MaxAttempts": 2, "BackoffRate": 2.0}
+      ],
+      "Catch": [
+        {"ErrorEquals": ["States.ALL"], "ResultPath": "$.error", "Next": "EscalamientoFallido"}
+      ],
+      "Next": "EscalamientoFallido"
+    },
+    "EscalamientoFallido": {
+      "Type": "Fail",
+      "Error": "EscalationFailed",
+      "Cause": "No se pudo crear el ticket tras los reintentos; se avisó a soporte de nivel 2 para atención manual."
+    },
+    "DatosInvalidos": {
+      "Type": "Fail",
+      "Error": "InvalidInput",
+      "Cause": "El usuario o el incidente no existe; no se creó ningún ticket."
+    }
+  }
+}

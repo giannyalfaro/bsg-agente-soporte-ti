@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1
+# Multi-stage: las dependencias se instalan en 'builder'; la imagen final solo lleva el venv y el código.
+FROM python:3.12-slim AS builder
+WORKDIR /build
+COPY mock_apis/requirements.txt requirements.txt
+RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir -r requirements.txt
+
+FROM python:3.12-slim
+ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+COPY --from=builder /venv /venv
+WORKDIR /app
+COPY mock_apis/mockapi ./mockapi
+USER 10001
+EXPOSE 8000
+HEALTHCHECK --interval=10s --timeout=3s --retries=5 CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+CMD ["uvicorn", "mockapi.main:app", "--host", "0.0.0.0", "--port", "8000"]
