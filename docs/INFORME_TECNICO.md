@@ -473,7 +473,13 @@ operativo durante el build (`apt-get upgrade`), en lugar de depender de la fecha
 La imagen de las tools es la base oficial de AWS Lambda y solo se usa en local (en la nube el runtime
 lo parchea AWS), así que se escanea y se reporta, pero no bloquea.
 
-> **[COMPLETAR]** Agregar aquí la captura del pipeline en verde tras la corrección.
+**Resultado tras la corrección.** La ejecución siguiente pasó completa: pruebas (17 s), las cuatro
+imágenes construidas y escaneadas sin hallazgos bloqueantes, y la prueba de humo que levanta los 9
+contenedores en un servidor de GitHub y verifica tools y workflow (1 min 7 s).
+
+![Pipeline en verde](evidencias/ci_03_pipeline_verde.png)
+
+Ejecuciones: https://github.com/giannyalfaro/bsg-agente-soporte-ti/actions
 
 ---
 
