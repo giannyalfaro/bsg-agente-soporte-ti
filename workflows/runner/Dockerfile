@@ -7,6 +7,9 @@ RUN python -m venv /venv && /venv/bin/pip install --no-cache-dir -r requirements
 
 FROM python:3.12-slim
 ENV PATH=/venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+# Parches de seguridad del sistema operativo. El escaneo de Trivy en el pipeline detectó
+# vulnerabilidades altas ya corregidas en Debian (openssl, zstd) que la imagen base aún no incluía.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 COPY --from=builder /venv /venv
 WORKDIR /app

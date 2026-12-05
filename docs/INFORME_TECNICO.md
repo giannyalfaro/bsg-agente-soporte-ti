@@ -437,7 +437,43 @@ Pipeline en `.github/workflows/ci.yml` (GitHub Actions), con cuatro etapas:
 despliegue en AWS se ejecutó manualmente con los mismos comandos del pipeline (`sam build` y
 `sam deploy`); la etapa `deploy` automática no se ha ejecutado.
 
-> **[COMPLETAR]** Agregar aquí la captura del pipeline en verde y el enlace a la ejecución.
+**El escaneo detectó vulnerabilidades reales y bloqueó el pipeline.** En la primera ejecución completa,
+Trivy encontró 7 vulnerabilidades de severidad alta en la imagen del orchestrator, todas en paquetes del
+sistema operativo de la imagen base (`openssl` y `libzstd`) y todas con parche ya publicado por Debian:
+
+| Paquete | CVE | Versión instalada | Versión corregida |
+|---|---|---|---|
+| `openssl`, `libssl3t64`, `openssl-provider-legacy` | CVE-2026-107494, CVE-2026-124709 | 3.5.9-1~deb13u1 | 3.5.10-1~deb13u1 |
+| `libzstd1` | CVE-2026-124851 | 1.5.7+dfsg-1 | 1.5.7+dfsg-1+deb13u1 |
+
+Las dependencias de Python (FastAPI, httpx, boto3 y las demás) salieron limpias.
+
+![El pipeline bloqueado por el escaneo de Trivy](evidencias/ci_01_trivy_bloqueo.png)
+
+*Detalle del reporte de Trivy en el log del pipeline: los CVE, su severidad, la versión instalada y la
+versión que los corrige.*
+
+![Reporte de Trivy con los CVE detectados](evidencias/ci_02_trivy_cves.png)
+
+| CVE | Componente | Descripción | Severidad |
+|---|---|---|---|
+| CVE-2026-107494 | OpenSSL | Denegación de servicio por encolado ilimitado de tramas QUIC | Alta |
+| CVE-2026-124709 | OpenSSL | Denegación de servicio por fuga de memoria en el manejo de flujos QUIC | Alta |
+| CVE-2026-124851 | Zstandard | Divulgación de información por un búfer sin inicializar | Alta |
+
+Son 3 CVE distintos que suman 7 hallazgos, porque los dos de OpenSSL aparecen en tres paquetes
+(`libssl3t64`, `openssl` y `openssl-provider-legacy`). Ninguno es de severidad crítica.
+
+**Evaluación del riesgo.** El orchestrator no usa QUIC ni expone TLS propio, por lo que la
+explotabilidad en este servicio es baja. Aun así se corrigieron: el criterio del pipeline es no
+publicar imágenes con vulnerabilidades altas que ya tienen parche, sin depender de un análisis caso a caso.
+
+**Corrección aplicada:** las tres imágenes propias ahora instalan los parches de seguridad del sistema
+operativo durante el build (`apt-get upgrade`), en lugar de depender de la fecha de la imagen base.
+La imagen de las tools es la base oficial de AWS Lambda y solo se usa en local (en la nube el runtime
+lo parchea AWS), así que se escanea y se reporta, pero no bloquea.
+
+> **[COMPLETAR]** Agregar aquí la captura del pipeline en verde tras la corrección.
 
 ---
 

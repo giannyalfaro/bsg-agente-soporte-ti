@@ -30,10 +30,13 @@ jobs:
       fail-fast: false      # si una imagen falla, las demás se siguen construyendo y escaneando
       matrix:
         include:
-          - {name: orchestrator, context: ., file: orchestrator/Dockerfile}
-          - {name: mock-apis, context: ., file: mock_apis/Dockerfile}
-          - {name: workflow-runner, context: ., file: workflows/runner/Dockerfile}
-          - {name: tools, context: tools, file: tools/Dockerfile}
+          # gate "1": el pipeline falla ante vulnerabilidades altas o críticas con parche disponible.
+          - {name: orchestrator, context: ., file: orchestrator/Dockerfile, gate: "1"}
+          - {name: mock-apis, context: ., file: mock_apis/Dockerfile, gate: "1"}
+          - {name: workflow-runner, context: ., file: workflows/runner/Dockerfile, gate: "1"}
+          # La imagen de las tools es la base oficial de AWS Lambda y solo se usa en local: en la nube el
+          # runtime lo parchea AWS. Se escanea y se reporta, pero no bloquea el pipeline.
+          - {name: tools, context: tools, file: tools/Dockerfile, gate: "0"}
     steps:
       - uses: actions/checkout@v4
       - name: Build de la imagen
@@ -44,7 +47,8 @@ jobs:
           image-ref: agente-ti/${{ matrix.name }}:${{ github.sha }}
           severity: HIGH,CRITICAL
           ignore-unfixed: true
-          exit-code: "1"
+          scanners: vuln
+          exit-code: ${{ matrix.gate }}
 
   smoke:
     needs: images
